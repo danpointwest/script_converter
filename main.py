@@ -4,10 +4,12 @@ import streamlit as st
 # Converter function
 def athena_to_databricks(athena_sql: str, bronze_schema: str = "bronze") -> str:
     # Extract table name
-    table_name_match = re.search(r"CREATE EXTERNAL TABLE\s+`?([a-zA-Z0-9_]+)`?", athena_sql, re.IGNORECASE)
+    table_name_match = re.search(r"CREATE EXTERNAL TABLE\s+`?([a-zA-Z0-9_ ]+)`?", athena_sql, re.IGNORECASE)
     if not table_name_match:
         return "❌ Table name not found."
-    table_name = table_name_match.group(1)
+    table_name = table_name_match.group(1).strip()
+    # ✅ Remove backticks and replace spaces with underscores
+    table_name = table_name.replace("`", "").replace(" ", "_")
 
     # Extract column definitions
     columns_block = re.search(r"\((.*?)\)\s*ROW FORMAT", athena_sql, re.DOTALL | re.IGNORECASE)
@@ -31,10 +33,12 @@ def athena_to_databricks(athena_sql: str, bronze_schema: str = "bronze") -> str:
     for col_line in column_lines:
         col_match = re.match(r"`?([^`]+)`?\s+([a-zA-Z0-9_]+)", col_line)
         if col_match:
-            col_name = col_match.group(1)
+            col_name = col_match.group(1).strip()
+            # ✅ Remove backticks and replace spaces with underscores
+            col_name = col_name.replace("`", "").replace(" ", "_")
             col_type = col_match.group(2).lower()
             col_type_mapped = type_mapping.get(col_type, col_type.upper())
-            databricks_columns.append(f"  `{col_name}` {col_type_mapped}")
+            databricks_columns.append(f"  {col_name} {col_type_mapped}")
 
     # Extract S3 location
     location_match = re.search(r"LOCATION\s+'([^']+)'", athena_sql, re.IGNORECASE)
